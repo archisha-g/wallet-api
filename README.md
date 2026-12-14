@@ -88,7 +88,9 @@ Other client errors use the same shape. Invalid amounts and self-transfers retur
 
 ## What I'd change
 
-TODO
+I'd turn the ledger check in the concurrency test into a read-only reconciliation command. It would compare each stored balance with the sum of its ledger entries and report the account ID and difference in paise. Both reads need to share a SQLite snapshot. Otherwise, a transfer that commits between them could make a correct balance look wrong.
+
+I'd test the command by changing one balance in a temporary database without writing a ledger entry. It should flag just that account and leave the data untouched for investigation.
 
 ## Where I stopped
 
@@ -96,4 +98,6 @@ The service runs locally against one SQLite file. It has no authentication or ac
 
 ## Note on frty2
 
-TODO
+Suppose an inspector submits an Assure inspection from a phone. The server saves it, but the connection drops before the phone gets a receipt. When the inspector taps Submit again, did the first attempt count?
+
+I'd have the app save a submission ID with the completed inspection before sending it. A retry with the same ID and answers would return the original receipt, including the original submission time. If the inspector changed an answer after submitting, the app would offer to record an amendment linked to that receipt. That keeps a network retry from creating a duplicate and gives a correction its own history.
