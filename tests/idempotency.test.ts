@@ -27,6 +27,35 @@ async function fixture(t: TestContext) {
   return { db, path, from, to, post, send, balances, deposit };
 }
 
+for (const key of ['', 'k'.repeat(256)]) {
+  test(`rejects a ${key.length}-character key before database access on both routes`, async t => {
+    const { db, from, send, post, balances } = await fixture(t);
+    const transaction = t.mock.method(db, 'transaction');
+    const prepare = t.mock.method(db, 'prepare');
+    const responses = [
+      await post('/accounts/' + from + '/deposits', { amount: 10 }, key),
+      await send(10, key),
+    ];
+    for (const response of responses) {
+      assert.equal(response.statusCode, 400);
+      assert.equal(response.json().error.code, 'VALIDATION_ERROR');
+    }
+    assert.equal(transaction.mock.callCount(), 0);
+    assert.equal(prepare.mock.callCount(), 0);
+    assert.deepEqual(db.prepare('SELECT * FROM idempotency_keys').all(), []);
+    assert.deepEqual(balances(), [100, 0]);
+  });
+}
+
+test('a 255-character key is accepted and replays the original response', async t => {
+  const { send, balances } = await fixture(t);
+  const key = 'k'.repeat(255);
+  const first = await send(10, key);
+  assert.equal(first.statusCode, 200);
+  assert.equal((await send(10, key)).body, first.body);
+  assert.deepEqual(balances(), [90, 10]);
+});
+
 test('a retry with reordered fields replays the original transfer exactly once', async t => {
   const { db, from, to, send, post, balances } = await fixture(t);
   const first = await send(40, 'payment');

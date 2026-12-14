@@ -96,4 +96,11 @@ Budget 10 minutes for setup and schema, 15 for wallet operations, 10 for HTTP, 1
 
 Document `npm ci` for setup, `npm start` for one-command startup, `npm test` and `npm run typecheck`. Verify a clean install, startup, tests and type checking. Review tracked files for secrets, employer code and generated database files before public submission.
 
-One production improvement would be persistent idempotency keys stored atomically with each movement so clients can safely retry after a lost response.
+## What changed during the build
+
+- The API uses `amount` and `balance`. Both still represent integer paise.
+- `GET /accounts/:id` returns the account ID and balance.
+- Tests live in several files under `tests/`, with shared setup in `tests/helpers.ts`.
+- The concurrency test uses four worker threads, each with its own connection to the same SQLite file.
+- Transfers check that both accounts exist before the conditional debit. This is safe because `BEGIN IMMEDIATE` acquires the write transaction before the existence check. The debit itself still checks the available balance.
+- Deposits and transfers now support optional idempotency keys. The service stores the response in the same transaction as the movement so a retry can replay it.

@@ -19,7 +19,9 @@ export function withIdempotency(
 ) {
   const key = request.headers['idempotency-key'];
   if (key === undefined) return operation();
-  if (typeof key !== 'string') throw new WalletError('VALIDATION_ERROR', 'Expected one key.');
+  if (typeof key !== 'string' || key.length === 0 || key.length > 255) {
+    throw new WalletError('VALIDATION_ERROR', 'Idempotency-Key must be 1 to 255 characters long.');
+  }
 
   const endpoint = request.method + ' ' + request.routeOptions.url;
   const hash = requestHash(request);

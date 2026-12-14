@@ -50,7 +50,7 @@ curl -sS "$base/accounts/$A"
 curl -sS "$base/accounts/$B"
 ```
 
-A now has 600 paise and B has 400. Repeat the transfer with the same key to get the original response and leave both balances unchanged. Use a fresh key for a new payment. Without a key, each request runs independently.
+A now has 600 paise and B has 400. Repeat the transfer with the same key to get the original response and leave both balances unchanged. Use a fresh key for a new payment. Without a key, each request runs independently. If supplied, `Idempotency-Key` must contain 1 to 255 characters.
 
 | Route | Success | Response fields |
 | --- | --- | --- |
@@ -77,12 +77,14 @@ Other client errors use the same shape. Invalid amounts and self-transfers retur
 
 ## How I checked my work
 
+The HTTP test starts 50 requests together with `Promise.all`. In a single process, the synchronous SQLite operations run one request at a time. The worker-thread test exercises real concurrency by starting four independent database connections together.
+
 | Test file | What it checks |
 | --- | --- |
 | `tests/api/accounts.test.ts` | Accounts start at zero. Deposits accumulate. Invalid input, overflow and ledger failures leave balances and history intact. |
 | `tests/transfer.test.ts` | Successful transfers update both balances and record one entry. Sending the full balance works. Overdrafts, missing accounts, self-transfers and failures during a credit or ledger insert are covered. |
 | `tests/idempotency.test.ts` | Retries replay the original result, including a refusal after a top-up. Changed inputs conflict. Requests without a key run independently. A failure to save the response rolls back the movement. |
-| `tests/concurrency.test.ts` (HTTP) | With 1,000 paise available, 50 simultaneous requests for 100 yield exactly 10 successes and 40 insufficient-funds errors. The final balances are 0 and 1,000. |
+| `tests/concurrency.test.ts` (HTTP) | With 1,000 paise available, 50 requests for 100 yield exactly 10 successes and 40 insufficient-funds errors. The final balances are 0 and 1,000. |
 | `tests/concurrency.test.ts` (workers) | Four threads open independent connections to one file. Each attempts 250 random transfers of 1 to 5,000 paise among five accounts funded with 10,000 each. The test checks the success count against the ledger, reconciles each balance, rules out negative balances and verifies a total of 50,000 paise. |
 | `tests/persistence.test.ts` | After closing the app and database, a fresh app opens the same file and reads the deposited balance through the API. |
 
@@ -95,6 +97,8 @@ I'd test the command by changing one balance in a temporary database without wri
 ## Where I stopped
 
 The service runs locally against one SQLite file. It has no authentication or account ownership checks. Idempotency records have no expiry. The worker test exercises concurrent connections on one machine, and the restart test covers a clean shutdown.
+
+The transfer response exposes the receiver's balance to the sender. Once accounts have owners, I'd omit that balance from the sender's receipt and let the receiver check it through their own authenticated account.
 
 ## Note on frty2
 

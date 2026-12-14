@@ -38,6 +38,10 @@ export function buildApp(db: Db) {
     });
   });
 
+  app.setNotFoundHandler((_, reply) => {
+    return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });
+  });
+
   registerRoutes(app, db);
   return app;
 }

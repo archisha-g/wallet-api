@@ -3,6 +3,15 @@ import { test } from 'node:test';
 import { openDb } from '../../src/db.js';
 import { setup } from '../helpers.js';
 
+test('an unknown route uses the shared 404 envelope', async t => {
+  const { app } = setup(t);
+  const response = await app.inject({ method: 'GET', url: '/unknown' });
+  assert.equal(response.statusCode, 404);
+  assert.deepEqual(response.json(), {
+    error: { code: 'NOT_FOUND', message: 'Route not found.' },
+  });
+});
+
 test('new accounts start at zero', async t => {
   const { create } = setup(t);
   const account = await create();
