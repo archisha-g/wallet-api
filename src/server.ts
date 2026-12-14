@@ -3,6 +3,7 @@ import { parse, toSafeNumberOrThrow } from 'lossless-json';
 import type { Db } from './db.js';
 import { registerRoutes } from './routes.js';
 import { WalletError } from './wallet.js';
+import { walletErrorResponse } from './errors.js';
 
 export function buildApp(db: Db) {
   const app = Fastify({
@@ -20,13 +21,8 @@ export function buildApp(db: Db) {
 
   app.setErrorHandler((error: Error & { code?: string; statusCode?: number }, request, reply) => {
     if (error instanceof WalletError) {
-      const status = {
-        VALIDATION_ERROR: 400,
-        SAME_ACCOUNT: 400,
-        ACCOUNT_NOT_FOUND: 404,
-        INSUFFICIENT_FUNDS: 422,
-      }[error.code];
-      return reply.code(status).send({ error: { code: error.code, message: error.message } });
+      const { status, body } = walletErrorResponse(error);
+      return reply.code(status).send(body);
     }
     if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
       return reply.code(error.statusCode).send({

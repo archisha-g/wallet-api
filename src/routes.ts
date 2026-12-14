@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Db } from './db.js';
+import { withIdempotency } from './idempotency.js';
 import { createAccount, deposit, getAccount, transfer } from './wallet.js';
 
 type AccountParams = { Params: { id: string } };
@@ -30,12 +31,16 @@ export function registerRoutes(app: FastifyInstance, db: Db) {
   app.post<AccountParams & { Body: { amount: number } }>(
     '/accounts/:id/deposits',
     { schema: { body: depositBody } },
-    async request => deposit(db, request.params.id, request.body.amount)
+    async (request, reply) => withIdempotency(db, request, reply, () =>
+      deposit(db, request.params.id, request.body.amount)
+    )
   );
 
   app.post<{ Body: { from: string; to: string; amount: number } }>(
     '/transfers',
     { schema: { body: transferBody } },
-    async ({ body }) => transfer(db, body.from, body.to, body.amount)
+    async (request, reply) => withIdempotency(db, request, reply, () =>
+      transfer(db, request.body.from, request.body.to, request.body.amount)
+    )
   );
 }

@@ -32,6 +32,16 @@ export function openDb(path: string): Db {
           (kind = 'transfer' AND from_account IS NOT NULL AND from_account <> to_account)
         )
       ) STRICT;
+
+      CREATE TABLE IF NOT EXISTS idempotency_keys (
+        key TEXT NOT NULL,
+        endpoint TEXT NOT NULL,
+        request_hash TEXT NOT NULL,
+        status_code INTEGER NOT NULL,
+        response_body TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (key, endpoint)
+      ) STRICT;
     `);
     return db;
   } catch (error) {
