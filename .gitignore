@@ -3,4 +3,3 @@ data/
 *.db
 *.db-*
 .env
-NOTES.md
