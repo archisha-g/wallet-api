@@ -4,9 +4,9 @@ const SAMPLE_STORAGE_KEY = 'pocket.sampleAccounts.v1';
 const sampleAccounts = [
   { name: 'Zoya', amount: 10000 },
   { name: 'Kabir', amount: 25000 },
-  { name: 'Stark', amount: 50000 },
-  { name: 'Peter', amount: 75000 },
-  { name: 'Natasha', amount: 100000 },
+  { name: 'Asha', amount: 50000 },
+  { name: 'Ravi', amount: 75000 },
+  { name: 'Meera', amount: 100000 },
 ];
 const accounts = new Map();
 const pendingKeys = { deposit: null, transfer: null };
@@ -61,7 +61,9 @@ function readSamples() {
 function migrateSampleNames() {
   const samples = readSamples();
   const names = readNames();
-  for (const [oldName, newName] of [['Archisha', 'Zoya'], ['Steve', 'Kabir']]) {
+  for (const [oldName, newName] of [
+    ['Archisha', 'Zoya'], ['Steve', 'Kabir'], ['Stark', 'Asha'], ['Peter', 'Ravi'], ['Natasha', 'Meera'],
+  ]) {
     const entry = samples[oldName];
     if (!entry) continue;
     if (!samples[newName]) samples[newName] = entry;
@@ -162,6 +164,9 @@ function showRequestError(error, retrySafe = false, output = null) {
   }
 
   if (output) {
+    notice.textContent = '';
+    notice.className = 'notice';
+    $('#result').hidden = true;
     output.textContent = message;
     output.hidden = false;
   } else {
