@@ -3,5 +3,5 @@ services:
     name: wallet-api
     runtime: node
     plan: free
-    buildCommand: npm ci
+    buildCommand: npm ci --include=dev
     startCommand: npm start
