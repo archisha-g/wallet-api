@@ -134,7 +134,9 @@ async function api(path, options = {}) {
   }
   if (!response.ok) {
     const code = data?.error?.code || (response.status === 503 ? 'DATABASE_BUSY' : `HTTP_${response.status}`);
-    const message = data?.error?.message || (invalidJson ? text.trim().slice(0, 240) : '') || response.statusText || 'request failed.';
+    const message = data?.error?.message || (invalidJson && response.status >= 500
+      ? 'The server returned a non-JSON error response.'
+      : '') || response.statusText || 'request failed.';
     throw new ApiError(response.status, code, message);
   }
   if (!text.trim()) throw new ApiError(response.status, 'EMPTY_RESPONSE', 'the server returned an empty response.');
@@ -149,7 +151,16 @@ function showRequestError(error, retrySafe = false) {
       : 'network error — no response came back. check the connection and try again.', 'error');
     return;
   }
-  showMessage(error.message || 'Unexpected error.', 'error');
+  if (error instanceof ApiError) {
+    const detail = error.status === 503
+      ? 'the database is busy; wait a moment and try again.'
+      : error.code === 'ACCOUNT_NOT_FOUND'
+        ? 'this account is no longer on this server. Create it again or reload the sample accounts.'
+        : error.message.split(': ').slice(1).join(': ') || 'request failed.';
+    showMessage(`${error.code}: ${detail}`, 'error');
+    return;
+  }
+  showMessage(error.message || 'Unexpected error. Please check your input and try again.', 'error');
 }
 
 function forget(id) {
@@ -221,8 +232,11 @@ function showMessage(message, kind = 'success') {
 }
 
 function amountFrom(form) {
-  const amount = Number(new FormData(form).get('amount'));
-  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error('Enter a positive whole number of paise.');
+  const raw = String(new FormData(form).get('amount') ?? '').trim();
+  if (!raw) throw new Error('Enter an amount in paise.');
+  const amount = Number(raw);
+  if (!Number.isSafeInteger(amount)) throw new Error('Amount must be a whole number within the safe integer limit.');
+  if (amount < 1) throw new Error('Amount must be at least 1 paise.');
   return amount;
 }
 
@@ -231,7 +245,8 @@ $('#create-form').addEventListener('submit', async event => {
   const form = event.currentTarget;
   const button = form.querySelector('button[type="submit"]');
   const name = String(new FormData(form).get('name') || '').trim();
-  if (!name) return showMessage('Enter a name for this account.', 'error');
+  if (!name) { showMessage('Enter a name for this account.', 'error'); $('#account-name').focus(); return; }
+  if (name.length > 40) { showMessage('Account names can be at most 40 characters.', 'error'); $('#account-name').focus(); return; }
   button.disabled = true;
   try {
     const account = await api('/accounts', { method: 'POST' });
@@ -312,10 +327,18 @@ $('#deposit-form').addEventListener('submit', async event => {
       method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ amount }),
     });
     clearPendingKey('deposit');
-    accounts.set(result.id, result); drawAccounts(); form.reset();
+    accounts.set(result.id, result);
+    try { await refreshAccount(result.id); } catch (refreshError) {
+      if (refreshError instanceof ApiError && refreshError.status === 404) forget(result.id);
+    }
+    drawAccounts(); form.reset();
     showMessage(`Deposit complete — ${money(amount)} paise added.`);
   } catch (error) {
     if (error.status >= 400 && error.status < 500) clearPendingKey('deposit');
+    if (error instanceof ApiError && error.status === 404 && $('#deposit-account').value) {
+      forget($('#deposit-account').value);
+      drawAccounts();
+    }
     showRequestError(error, true);
   }
   finally { button.disabled = false; }
@@ -331,16 +354,23 @@ $('#transfer-form').addEventListener('submit', async event => {
   try {
     from = $('#from-account').value;
     to = $('#to-account').value;
-    const amount = amountFrom(form);
     if (!from || !to) throw new Error('Choose a sender and a receiver.');
     if (from === to) throw new Error('Choose two different accounts.');
+    const amount = amountFrom(form);
     const key = idempotencyKey('transfer', { from, to, amount });
     const result = await api('/transfers', {
       method: 'POST', headers: { 'Idempotency-Key': key },
       body: JSON.stringify({ from, to, amount }),
     });
     clearPendingKey('transfer');
-    accounts.set(result.from.id, result.from); accounts.set(result.to.id, result.to); drawAccounts(); form.reset();
+    accounts.set(result.from.id, result.from); accounts.set(result.to.id, result.to);
+    await Promise.all([result.from.id, result.to.id].map(async id => {
+      try { await refreshAccount(id); }
+      catch (refreshError) {
+        if (refreshError instanceof ApiError && refreshError.status === 404) forget(id);
+      }
+    }));
+    drawAccounts(); form.reset();
     showMessage(`Transfer complete — ${money(amount)} paise moved.`);
     const card = $('#result');
     card.replaceChildren();
@@ -352,8 +382,14 @@ $('#transfer-form').addEventListener('submit', async event => {
     card.hidden = false;
   } catch (error) {
     if (error.status >= 400 && error.status < 500) clearPendingKey('transfer');
-    if (error instanceof ApiError && error.status === 422 && from && to) {
-      await Promise.all([refreshAccount(from), refreshAccount(to)]).catch(() => {});
+    if (error instanceof ApiError && (error.status === 404 || error.status === 422) && from && to) {
+      await Promise.all([from, to].map(async id => {
+        try { await refreshAccount(id); }
+        catch (refreshError) {
+          if (refreshError instanceof ApiError && refreshError.status === 404) forget(id);
+        }
+      }));
+      drawAccounts();
     }
     showRequestError(error, true);
   }
@@ -382,7 +418,7 @@ async function loadSavedAccounts() {
     }
   }));
   drawAccounts();
-  if (missingAccounts) showMessage('some saved accounts no longer exist on this server', 'error');
+  if (missingAccounts) showMessage('Some saved accounts no longer exist on this server. Create them again or reload the sample accounts.', 'error');
   else if (loadError) showRequestError(loadError);
 }
 
