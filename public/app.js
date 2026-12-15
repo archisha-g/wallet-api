@@ -44,6 +44,13 @@ function accountName(id) {
   return readNames()[id] || '';
 }
 
+function displayAccountName(id) {
+  const savedName = accountName(id);
+  if (savedName) return savedName;
+  const accountIndex = [...accounts.keys()].indexOf(id);
+  return `Account ${accountIndex < 0 ? '' : accountIndex + 1}`.trim();
+}
+
 function readSamples() {
   try {
     const value = JSON.parse(localStorage.getItem(SAMPLE_STORAGE_KEY) || '{}');
@@ -147,8 +154,7 @@ function optionsFor(select, prompt) {
   const current = select.value;
   select.replaceChildren(new Option(prompt, ''));
   for (const account of accounts.values()) {
-    const name = accountName(account.id);
-    select.add(new Option(`${name ? `${name} · ` : ''}${account.id} · ${money(account.balance)} paise`, account.id));
+    select.add(new Option(`${displayAccountName(account.id)} · ${money(account.balance)} paise`, account.id));
   }
   if (accounts.has(current)) select.value = current;
 }
@@ -166,17 +172,11 @@ function drawAccounts() {
       row.className = 'account-row';
       row.dataset.id = account.id;
       row.style.cssText = 'width:100%;text-align:left;color:inherit;font:inherit;background:transparent;border:0';
-      const id = document.createElement('span');
-      id.className = 'account-id'; id.textContent = account.id;
       const identity = document.createElement('span');
       identity.className = 'account-identity';
-      const name = accountName(account.id);
-      if (name) {
-        const label = document.createElement('strong');
-        label.className = 'account-name'; label.textContent = name;
-        identity.append(label);
-      }
-      identity.append(id);
+      const label = document.createElement('strong');
+      label.className = 'account-name'; label.textContent = displayAccountName(account.id);
+      identity.append(label);
       const balance = document.createElement('span');
       balance.className = 'account-balance'; balance.innerHTML = `${money(account.balance)} <small>paise</small>`;
       const hint = document.createElement('span');
@@ -329,7 +329,12 @@ $('#transfer-form').addEventListener('submit', async event => {
     accounts.set(result.from.id, result.from); accounts.set(result.to.id, result.to); drawAccounts(); form.reset();
     showMessage(`Transfer complete — ${money(amount)} paise moved.`);
     const card = $('#result');
-    card.innerHTML = `<strong>Transfer settled ✓</strong><br>${money(amount)} paise moved from <code>${result.from.id}</code> to <code>${result.to.id}</code>.<br>Transfer ID: <code>${result.transferId}</code>. Both balances and the ledger updated together.`;
+    card.replaceChildren();
+    const heading = document.createElement('strong');
+    heading.textContent = 'Transfer settled ✓';
+    card.append(heading, document.createElement('br'));
+    card.append(document.createTextNode(`${money(amount)} paise moved from ${displayAccountName(result.from.id)} to ${displayAccountName(result.to.id)}.`));
+    card.append(document.createElement('br'), document.createTextNode('Both balances and the ledger updated together.'));
     card.hidden = false;
   } catch (error) {
     if (error.status >= 400 && error.status < 500) clearPendingKey('transfer');
