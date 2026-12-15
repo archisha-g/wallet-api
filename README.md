@@ -12,8 +12,6 @@ npm install && npm start
 
 The server listens at `http://localhost:3000`. Open that address for the interactive wallet demo, or use the JSON API directly. Set `PORT` to change the port or `DB_PATH` to change the database file (default `./data/wallet.db`). The server creates the directory and tables on first use. There is no build step.
 
-live demo: `<url>`
-
 ## Deploy to Vercel
 
 Import this repository into Vercel with the project root left at the repository root. Vercel serves the frontend files from `public/` and routes `/accounts`, `/transfers`, and their API requests through the Node.js function in `api/`. The browser uses the same origin for API calls, so no separate backend URL or CORS setup is needed.
