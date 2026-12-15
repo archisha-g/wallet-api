@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: wallet-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start

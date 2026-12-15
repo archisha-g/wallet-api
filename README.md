@@ -12,13 +12,13 @@ npm install && npm start
 
 The server listens at `http://localhost:3000`. Open that address for the interactive wallet demo, or use the JSON API directly. Set `PORT` to change the port or `DB_PATH` to change the database file (default `./data/wallet.db`). The server creates the directory and tables on first use. There is no build step.
 
-live demo: https://wallet-safe-ai.vercel.app (data resets when the server restarts)
+live demo: <your render url> (data resets when the server restarts)
 
-## Deploy to Vercel
+The live demo runs as a single server, because SQLite needs one database file; on Vercel, separate function instances got separate databases.
 
-Import this repository into Vercel with the project root left at the repository root. Vercel serves the frontend files from `public/` and routes `/accounts`, `/transfers`, and their API requests through the Node.js function in `api/`. The browser uses the same origin for API calls, so no separate backend URL or CORS setup is needed.
+## Deploy to Render
 
-The Vercel function uses `/tmp/wallet.db` so the SQLite demo can run in the serverless runtime. Vercel's function filesystem is temporary and separate across instances, so balances may reset after a cold start and concurrent requests routed to different instances do not share one database. Use a managed database and a shared transactional storage adapter before using this deployment for durable or production data. For a short-lived preview, no environment variables are required.
+Create a new Blueprint from this repository. Render reads `render.yaml`, installs dependencies with `npm ci`, and starts the service with `npm start`. The server binds to `0.0.0.0` and uses Render's `PORT` value. SQLite data is local to the service and may reset when the service restarts.
 
 ## Test
 
