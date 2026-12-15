@@ -12,7 +12,7 @@ npm install && npm start
 
 The server listens at `http://localhost:3000`. Open that address for the interactive wallet demo, or use the JSON API directly. Set `PORT` to change the port or `DB_PATH` to change the database file (default `./data/wallet.db`). The server creates the directory and tables on first use. There is no build step.
 
-live demo: <your render url> (data resets when the server restarts)
+live demo: https://wallet-safeai.onrender.com (free instance; first request after idle can take ~50s, data resets on restart)
 
 The live demo runs as a single server, because SQLite needs one database file; on Vercel, separate function instances got separate databases.
 
