@@ -6,8 +6,8 @@
     }
   },
   "rewrites": [
-    { "source": "/accounts", "destination": "/api/accounts" },
-    { "source": "/accounts/:path*", "destination": "/api/accounts/:path*" },
-    { "source": "/transfers", "destination": "/api/transfers" }
+    { "source": "/accounts", "destination": "/api" },
+    { "source": "/accounts/:path*", "destination": "/api" },
+    { "source": "/transfers", "destination": "/api" }
   ]
 }
