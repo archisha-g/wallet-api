@@ -1,4 +1,13 @@
 const STORAGE_KEY = 'pocket.accountIds.v1';
+const NAME_STORAGE_KEY = 'pocket.accountNames.v1';
+const SAMPLE_STORAGE_KEY = 'pocket.sampleAccounts.v1';
+const sampleAccounts = [
+  { name: 'Archisha', amount: 10000 },
+  { name: 'Steve', amount: 25000 },
+  { name: 'Stark', amount: 50000 },
+  { name: 'Peter', amount: 75000 },
+  { name: 'Natasha', amount: 100000 },
+];
 const accounts = new Map();
 const pendingKeys = { deposit: null, transfer: null };
 const $ = (selector) => document.querySelector(selector);
@@ -16,6 +25,30 @@ function remember(id) {
   const ids = new Set(readIds());
   ids.add(id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify([...ids]));
+}
+
+function readNames() {
+  try {
+    const value = JSON.parse(localStorage.getItem(NAME_STORAGE_KEY) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
+}
+
+function setAccountName(id, name) {
+  const names = readNames();
+  names[id] = name;
+  localStorage.setItem(NAME_STORAGE_KEY, JSON.stringify(names));
+}
+
+function accountName(id) {
+  return readNames()[id] || '';
+}
+
+function readSamples() {
+  try {
+    const value = JSON.parse(localStorage.getItem(SAMPLE_STORAGE_KEY) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
 }
 
 function money(value) {
@@ -101,13 +134,21 @@ function showRequestError(error, retrySafe = false) {
 function forget(id) {
   const ids = readIds().filter(savedId => savedId !== id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+  const names = readNames();
+  delete names[id];
+  localStorage.setItem(NAME_STORAGE_KEY, JSON.stringify(names));
+  const samples = readSamples();
+  for (const [name, entry] of Object.entries(samples)) if (entry?.id === id) delete samples[name];
+  localStorage.setItem(SAMPLE_STORAGE_KEY, JSON.stringify(samples));
+  accounts.delete(id);
 }
 
 function optionsFor(select, prompt) {
   const current = select.value;
   select.replaceChildren(new Option(prompt, ''));
   for (const account of accounts.values()) {
-    select.add(new Option(`${account.id} · ${money(account.balance)} paise`, account.id));
+    const name = accountName(account.id);
+    select.add(new Option(`${name ? `${name} · ` : ''}${account.id} · ${money(account.balance)} paise`, account.id));
   }
   if (accounts.has(current)) select.value = current;
 }
@@ -127,11 +168,20 @@ function drawAccounts() {
       row.style.cssText = 'width:100%;text-align:left;color:inherit;font:inherit;background:transparent;border:0';
       const id = document.createElement('span');
       id.className = 'account-id'; id.textContent = account.id;
+      const identity = document.createElement('span');
+      identity.className = 'account-identity';
+      const name = accountName(account.id);
+      if (name) {
+        const label = document.createElement('strong');
+        label.className = 'account-name'; label.textContent = name;
+        identity.append(label);
+      }
+      identity.append(id);
       const balance = document.createElement('span');
       balance.className = 'account-balance'; balance.innerHTML = `${money(account.balance)} <small>paise</small>`;
       const hint = document.createElement('span');
       hint.className = 'account-select-hint'; hint.textContent = 'Click to use as the deposit account';
-      row.append(id, balance, hint);
+      row.append(identity, balance, hint);
       row.addEventListener('click', () => { $('#deposit-account').value = account.id; document.querySelectorAll('.account-row').forEach(item => item.classList.toggle('selected', item === row)); });
       return row;
     }));
@@ -162,19 +212,76 @@ function amountFrom(form) {
   return amount;
 }
 
-$('#create-account').addEventListener('click', async () => {
-  const button = $('#create-account');
+$('#create-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const name = String(new FormData(form).get('name') || '').trim();
+  if (!name) return showMessage('Enter a name for this account.', 'error');
   button.disabled = true;
   try {
     const account = await api('/accounts', { method: 'POST' });
     remember(account.id);
+    setAccountName(account.id, name);
     accounts.set(account.id, account);
     drawAccounts();
     $('#deposit-account').value = account.id;
-    showMessage('Account created. Add a deposit or create another account to make a transfer.');
+    form.reset();
+    showMessage(`${name}'s account created. Add a deposit or create another account to make a transfer.`);
     $('#wallet').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) { showRequestError(error); }
   finally { button.disabled = false; }
+});
+
+$('#load-samples').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = 'Preparing sample accounts…';
+  try {
+    let samples = readSamples();
+    for (const sample of sampleAccounts) {
+      let entry = samples[sample.name];
+      if (entry?.id) {
+        try {
+          const current = await api(`/accounts/${encodeURIComponent(entry.id)}`);
+          accounts.set(current.id, current);
+          remember(current.id);
+          setAccountName(current.id, sample.name);
+        } catch (error) {
+          if (!(error instanceof ApiError && error.status === 404)) throw error;
+          entry = null;
+          delete samples[sample.name];
+          localStorage.setItem(SAMPLE_STORAGE_KEY, JSON.stringify(samples));
+        }
+      }
+      if (!entry?.id) {
+        const created = await api('/accounts', { method: 'POST' });
+        entry = { id: created.id, funded: false };
+        samples[sample.name] = entry;
+        localStorage.setItem(SAMPLE_STORAGE_KEY, JSON.stringify(samples));
+        remember(created.id);
+        setAccountName(created.id, sample.name);
+        accounts.set(created.id, created);
+      }
+      if (!entry.funded) {
+        const deposited = await api(`/accounts/${encodeURIComponent(entry.id)}/deposits`, {
+          method: 'POST', headers: { 'Idempotency-Key': `sample-fund-${entry.id}` },
+          body: JSON.stringify({ amount: sample.amount }),
+        });
+        accounts.set(deposited.id, deposited);
+        entry.funded = true;
+        localStorage.setItem(SAMPLE_STORAGE_KEY, JSON.stringify(samples));
+      }
+      drawAccounts();
+    }
+    showMessage('Five sample accounts are ready with distinct test balances.');
+    $('#wallet').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (error) {
+    showRequestError(error);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Load 5 sample accounts <span>✳</span>';
+  }
 });
 
 $('#deposit-form').addEventListener('submit', async event => {
