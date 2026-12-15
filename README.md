@@ -12,6 +12,8 @@ npm install && npm start
 
 The server listens at `http://localhost:3000`. Open that address for the interactive wallet demo, or use the JSON API directly. Set `PORT` to change the port or `DB_PATH` to change the database file (default `./data/wallet.db`). The server creates the directory and tables on first use. There is no build step.
 
+live demo: `<url>`
+
 ## Deploy to Vercel
 
 Import this repository into Vercel with the project root left at the repository root. Vercel serves the frontend files from `public/` and routes `/accounts`, `/transfers`, and their API requests through the Node.js function in `api/`. The browser uses the same origin for API calls, so no separate backend URL or CORS setup is needed.
@@ -85,6 +87,12 @@ Other client errors use the same shape. Invalid amounts and self-transfers retur
 
 The HTTP test starts 50 requests together with `Promise.all`. In a single process, the synchronous SQLite operations run one request at a time. The worker-thread test exercises real concurrency by starting four independent database connections together.
 
+Run the smoke script against the server started by `npm start` or `npx vercel dev`:
+
+```sh
+node scripts/smoke.mjs http://localhost:3000
+```
+
 | Test file | What it checks |
 | --- | --- |
 | `tests/api/accounts.test.ts` | Accounts start at zero. Deposits accumulate. Invalid input, overflow and ledger failures leave balances and history intact. |
@@ -103,6 +111,8 @@ I'd test the command by changing one balance in a temporary database without wri
 ## Where I stopped
 
 The service runs locally against one SQLite file. It has no authentication or account ownership checks. Idempotency records have no expiry. The worker test exercises concurrent connections on one machine, and the restart test covers a clean shutdown.
+
+The demo keeps a pending idempotency key per form so a resubmit after a failure doesn't double-charge.
 
 The transfer response exposes the receiver's balance to the sender. Once accounts have owners, I'd omit that balance from the sender's receipt and let the receiver check it through their own authenticated account.
 
