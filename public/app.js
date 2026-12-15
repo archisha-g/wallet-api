@@ -2,8 +2,8 @@ const STORAGE_KEY = 'pocket.accountIds.v1';
 const NAME_STORAGE_KEY = 'pocket.accountNames.v1';
 const SAMPLE_STORAGE_KEY = 'pocket.sampleAccounts.v1';
 const sampleAccounts = [
-  { name: 'Archisha', amount: 10000 },
-  { name: 'Steve', amount: 25000 },
+  { name: 'Zoya', amount: 10000 },
+  { name: 'Kabir', amount: 25000 },
   { name: 'Stark', amount: 50000 },
   { name: 'Peter', amount: 75000 },
   { name: 'Natasha', amount: 100000 },
@@ -56,6 +56,20 @@ function readSamples() {
     const value = JSON.parse(localStorage.getItem(SAMPLE_STORAGE_KEY) || '{}');
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   } catch { return {}; }
+}
+
+function migrateSampleNames() {
+  const samples = readSamples();
+  const names = readNames();
+  for (const [oldName, newName] of [['Archisha', 'Zoya'], ['Steve', 'Kabir']]) {
+    const entry = samples[oldName];
+    if (!entry) continue;
+    if (!samples[newName]) samples[newName] = entry;
+    delete samples[oldName];
+    if (entry.id) names[entry.id] = newName;
+  }
+  localStorage.setItem(SAMPLE_STORAGE_KEY, JSON.stringify(samples));
+  localStorage.setItem(NAME_STORAGE_KEY, JSON.stringify(names));
 }
 
 function money(value) {
@@ -373,4 +387,5 @@ async function loadSavedAccounts() {
 }
 
 drawAccounts();
+migrateSampleNames();
 loadSavedAccounts();
