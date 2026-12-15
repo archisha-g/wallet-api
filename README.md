@@ -10,7 +10,13 @@ From the repository root with Node.js 20+ and npm installed, run one command.
 npm install && npm start
 ```
 
-The server listens at `http://localhost:3000`. Set `PORT` to change the port or `DB_PATH` to change the database file (default `./data/wallet.db`). The server creates the directory and tables on first use. There is no build step.
+The server listens at `http://localhost:3000`. Open that address for the interactive wallet demo, or use the JSON API directly. Set `PORT` to change the port or `DB_PATH` to change the database file (default `./data/wallet.db`). The server creates the directory and tables on first use. There is no build step.
+
+## Deploy to Vercel
+
+Import this repository into Vercel with the project root left at the repository root. Vercel serves the frontend files from `public/` and routes `/accounts`, `/transfers`, and their API requests through the Node.js function in `api/`. The browser uses the same origin for API calls, so no separate backend URL or CORS setup is needed.
+
+The Vercel function uses `/tmp/wallet.db` so the SQLite demo can run in the serverless runtime. Vercel's function filesystem is temporary and separate across instances, so balances may reset after a cold start and concurrent requests routed to different instances do not share one database. Use a managed database and a shared transactional storage adapter before using this deployment for durable or production data. For a short-lived preview, no environment variables are required.
 
 ## Test
 
@@ -23,7 +29,7 @@ The first command runs the Node test runner through tsx. The second checks TypeS
 
 ## API
 
-Run these examples in a second Bash terminal. The two account creation calls use Node to extract the returned IDs. New accounts start at zero.
+The demo lets you create accounts, add deposits, and transfer funds. It keeps the account IDs you created in this browser so you can return after a refresh. For direct API use, run these examples in a second Bash terminal. The two account creation calls use Node to extract the returned IDs. New accounts start at zero.
 
 ```bash
 base=http://localhost:3000

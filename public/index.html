@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f3ed" />
+    <title>pocket — wallet lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Pocket home"><span class="brand-mark">p</span><span>pocket<span class="brand-dot">.</span></span></a>
+      <div class="top-note"><span class="live-dot"></span> WALLET API <span class="top-divider">/</span> LOCAL DEMO</div>
+      <a class="api-link" href="#activity">YOUR MONEY, IN MOTION <span>↘</span></a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span>01</span> THE WALLET PLAYGROUND</p>
+          <h1>Money moves.<br /><em>Nothing gets lost.</em></h1>
+          <p class="hero-lede">A tiny wallet API with a big job: keep every paise accounted for. Create accounts, move money, and see the ledger add up.</p>
+          <button id="create-account" class="button button-dark">Create an account <span>↗</span></button>
+          <p class="hero-foot"><span class="spark">✳</span> TRY IT LIVE — THIS IS YOUR LOCAL WALLET</p>
+        </div>
+        <div class="hero-art" aria-label="Wallet balance illustration">
+          <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+          <div class="art-label">GOOD THINGS<br />TRAVEL IN PAIRS</div>
+          <div class="coin coin-main"><span>₹</span><small>PAISE IN<br />SAFE HANDS</small></div>
+          <div class="coin coin-small"><span>↗</span></div>
+          <div class="art-tag">LESS FRICTION<br /><b>MORE FLOW</b></div>
+          <span class="art-cross cross-one">+</span><span class="art-cross cross-two">✳</span>
+        </div>
+      </section>
+
+      <section class="workspace" id="wallet">
+        <div class="section-heading"><div><p class="eyebrow"><span>02</span> YOUR ACCOUNTS</p><h2>Make a little <em>room.</em></h2></div><div class="section-aside">Create an account to get started.<br />Every balance is shown in paise.</div></div>
+        <div class="wallet-grid">
+          <div class="accounts-panel panel">
+            <div class="panel-head"><span>ACCOUNT BOOK</span><span id="account-count">00 ACCOUNTS</span></div>
+            <div id="accounts" class="accounts-list"><div class="empty-state"><span class="empty-icon">＋</span><b>No accounts yet</b><span>Create one to start moving money.</span></div></div>
+            <div class="accounts-foot"><span>ALL BALANCES</span><strong id="total-balance">0 <small>paise</small></strong></div>
+          </div>
+
+          <div class="actions-column">
+            <form id="deposit-form" class="action-card deposit-card">
+              <div class="action-top"><span class="action-number">A</span><span class="action-kicker">ADD FUNDS</span><span class="action-icon">＋</span></div>
+              <h3>Give it a <em>boost.</em></h3>
+              <label>TO ACCOUNT<select id="deposit-account" required><option value="">Select an account</option></select></label>
+              <label>AMOUNT <span class="input-wrap"><input name="amount" type="number" min="1" step="1" placeholder="e.g. 1200" required /><span>PAISE</span></span></label>
+              <button class="button button-blue" type="submit">Add funds <span>↗</span></button>
+            </form>
+            <form id="transfer-form" class="action-card transfer-card">
+              <div class="action-top"><span class="action-number">B</span><span class="action-kicker">SEND BETWEEN ACCOUNTS</span><span class="action-icon">↗</span></div>
+              <h3>Pass it <em>along.</em></h3>
+              <div class="two-fields"><label>FROM<select id="from-account" required><option value="">Choose sender</option></select></label><label>TO<select id="to-account" required><option value="">Choose receiver</option></select></label></div>
+              <label>AMOUNT <span class="input-wrap"><input name="amount" type="number" min="1" step="1" placeholder="e.g. 450" required /><span>PAISE</span></span></label>
+              <button class="button button-orange" type="submit">Make a transfer <span>↗</span></button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="activity" id="activity">
+        <div class="activity-heading"><div><p class="eyebrow"><span>03</span> THE PAPER TRAIL</p><h2>Every move <em>counts.</em></h2></div><p>Transfers only land when the balance<br />can cover them. Always.</p></div>
+        <div id="notice" class="notice" role="status" aria-live="polite"></div>
+        <div id="result" class="result-card" hidden></div>
+        <div class="principles"><div><span>01 /</span><b>NO NEGATIVE BALANCES</b><p>A transfer that overreaches gets stopped.</p></div><div><span>02 /</span><b>ONE SOURCE OF TRUTH</b><p>Balances and ledger move together.</p></div><div><span>03 /</span><b>RETRIES ARE SAFE</b><p>Idempotency keeps repeats in check.</p></div></div>
+      </section>
+    </main>
+    <footer><a class="brand" href="/"><span class="brand-mark">p</span><span>pocket<span class="brand-dot">.</span></span></a><span>A SMALL WALLET API · BUILT TO KEEP ITS PROMISES</span><a href="#wallet">BACK TO THE WALLET ↑</a></footer>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

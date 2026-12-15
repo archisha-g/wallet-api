@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/accounts", "destination": "/api/accounts" },
+    { "source": "/accounts/:path*", "destination": "/api/accounts/:path*" },
+    { "source": "/transfers", "destination": "/api/transfers" }
+  ]
+}

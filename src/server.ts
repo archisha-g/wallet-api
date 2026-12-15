@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { readFileSync } from 'node:fs';
 import { parse, toSafeNumberOrThrow } from 'lossless-json';
 import type { Db } from './db.js';
 import { registerRoutes } from './routes.js';
@@ -41,6 +42,16 @@ export function buildApp(db: Db) {
   app.setNotFoundHandler((_, reply) => {
     return reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Route not found.' } });
   });
+
+  app.get('/', async (_, reply) => reply.type('text/html; charset=utf-8').send(
+    readFileSync(new URL('../public/index.html', import.meta.url))
+  ));
+  app.get('/app.css', async (_, reply) => reply.type('text/css; charset=utf-8').send(
+    readFileSync(new URL('../public/app.css', import.meta.url))
+  ));
+  app.get('/app.js', async (_, reply) => reply.type('text/javascript; charset=utf-8').send(
+    readFileSync(new URL('../public/app.js', import.meta.url))
+  ));
 
   registerRoutes(app, db);
   return app;
