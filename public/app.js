@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'pocket.accountIds.v1';
 const accounts = new Map();
+const pendingKeys = { deposit: null, transfer: null };
 const $ = (selector) => document.querySelector(selector);
 const accountList = $('#accounts');
 const notice = $('#notice');
@@ -21,6 +22,29 @@ function money(value) {
   return new Intl.NumberFormat('en-IN').format(value);
 }
 
+function idempotencyKey(formName, inputs) {
+  const signature = JSON.stringify(inputs);
+  if (!pendingKeys[formName] || pendingKeys[formName].signature !== signature) {
+    pendingKeys[formName] = { signature, key: crypto.randomUUID() };
+  }
+  return pendingKeys[formName].key;
+}
+
+function clearPendingKey(formName) {
+  pendingKeys[formName] = null;
+}
+
+function clearKeyOnInput(formName, form) {
+  for (const eventName of ['input', 'change']) {
+    form.addEventListener(eventName, event => {
+      if (event.target.matches('input, select')) clearPendingKey(formName);
+    });
+  }
+}
+
+clearKeyOnInput('deposit', $('#deposit-form'));
+clearKeyOnInput('transfer', $('#transfer-form'));
+
 async function api(path, options = {}) {
   if (location.protocol === 'file:') {
     throw new Error('For live wallet actions, start the server with `npm start` and open http://localhost:3000.');
@@ -30,7 +54,11 @@ async function api(path, options = {}) {
     headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || `Request failed (${response.status})`);
+  if (!response.ok) {
+    throw Object.assign(new Error(data?.error?.message || `Request failed (${response.status})`), {
+      status: response.status,
+    });
+  }
   return data;
 }
 
@@ -117,12 +145,21 @@ $('#deposit-form').addEventListener('submit', async event => {
     const id = $('#deposit-account').value;
     if (!id) throw new Error('Choose an account to deposit into.');
     const amount = amountFrom(form);
+    const key = idempotencyKey('deposit', { id, amount });
     const result = await api(`/accounts/${encodeURIComponent(id)}/deposits`, {
-      method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ amount }),
+      method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ amount }),
     });
+    clearPendingKey('deposit');
     accounts.set(result.id, result); drawAccounts(); form.reset();
     showMessage(`Deposit complete — ${money(amount)} paise added.`);
-  } catch (error) { showMessage(error.message, 'error'); }
+  } catch (error) {
+    if (error instanceof TypeError) {
+      showMessage("no response — submitting again is safe, it won't run twice.", 'error');
+    } else {
+      if (error.status >= 400 && error.status < 500) clearPendingKey('deposit');
+      showMessage(error.message, 'error');
+    }
+  }
   finally { button.disabled = false; }
 });
 
@@ -137,16 +174,25 @@ $('#transfer-form').addEventListener('submit', async event => {
     const amount = amountFrom(form);
     if (!from || !to) throw new Error('Choose a sender and a receiver.');
     if (from === to) throw new Error('Choose two different accounts.');
+    const key = idempotencyKey('transfer', { from, to, amount });
     const result = await api('/transfers', {
-      method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+      method: 'POST', headers: { 'Idempotency-Key': key },
       body: JSON.stringify({ from, to, amount }),
     });
+    clearPendingKey('transfer');
     accounts.set(result.from.id, result.from); accounts.set(result.to.id, result.to); drawAccounts(); form.reset();
     showMessage(`Transfer complete — ${money(amount)} paise moved.`);
     const card = $('#result');
     card.innerHTML = `<strong>Transfer settled ✓</strong><br>${money(amount)} paise moved from <code>${result.from.id}</code> to <code>${result.to.id}</code>. Both balances and the ledger updated together.`;
     card.hidden = false;
-  } catch (error) { showMessage(error.message, 'error'); }
+  } catch (error) {
+    if (error instanceof TypeError) {
+      showMessage("no response — submitting again is safe, it won't run twice.", 'error');
+    } else {
+      if (error.status >= 400 && error.status < 500) clearPendingKey('transfer');
+      showMessage(error.message, 'error');
+    }
+  }
   finally { button.disabled = false; }
 });
 
