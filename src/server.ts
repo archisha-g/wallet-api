@@ -14,7 +14,8 @@ export function buildApp(db: Db) {
   // Prevent JSON rounding a fractional amount into an integer before validation.
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_, body, done) => {
     try {
-      done(null, parse(body.toString(), null, token => toSafeNumberOrThrow(token)));
+      const json = body.toString();
+      done(null, json.trim() === '' ? {} : parse(json, null, token => toSafeNumberOrThrow(token)));
     } catch {
       done(new WalletError('VALIDATION_ERROR', 'Invalid JSON or unsafe number.'));
     }

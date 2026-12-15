@@ -19,6 +19,27 @@ test('new accounts start at zero', async t => {
   assert.deepEqual(account, { id: account.id, balance: 0 });
 });
 
+test('creates an account when the JSON content type has an empty body', async t => {
+  const { app } = setup(t);
+  const response = await app.inject({
+    method: 'POST', url: '/accounts', headers: { 'content-type': 'application/json' },
+  });
+  assert.equal(response.statusCode, 201);
+  assert.equal(response.json().balance, 0);
+});
+
+test('an empty JSON deposit body is rejected without changing the balance', async t => {
+  const { app, create, db } = setup(t);
+  const { id } = await create();
+  const response = await app.inject({
+    method: 'POST', url: `/accounts/${id}/deposits`,
+    headers: { 'content-type': 'application/json' },
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, 'VALIDATION_ERROR');
+  assert.deepEqual(db.prepare('SELECT balance FROM accounts WHERE id = ?').get(id), { balance: 0 });
+});
+
 test('deposits accumulate and persist with matching ledger entries', async t => {
   const { create, deposit, db, app, path } = setup(t);
   const { id } = await create();
