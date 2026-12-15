@@ -1,4 +1,16 @@
-﻿# Wallet API implementation plan
+# Wallet API implementation plan
+
+this was codex's first plan, with my pushback. the build changed in the ways below; the readme describes what shipped.
+
+## What changed during the build
+
+- The API uses `amount` and `balance`. Both still represent integer paise.
+- `GET /accounts/:id` returns the account ID and balance.
+- Tests live in several files under `tests/`, with shared setup in `tests/helpers.ts`.
+- The concurrency test uses four worker threads, each with its own connection to the same SQLite file.
+- Transfers check that both accounts exist before the conditional debit. This is safe because `BEGIN IMMEDIATE` acquires the write transaction before the existence check. The debit itself still checks the available balance.
+- Deposits and transfers now support optional idempotency keys. The service stores the response in the same transaction as the movement so a retry can replay it.
+
 
 Build a small TypeScript service on Node 20+ with Fastify and better-sqlite3. Run directly with tsx. Prioritize correct transfers, persistent balances and a verifiable ledger within about an hour.
 
@@ -95,12 +107,3 @@ Use node:test through tsx and app.inject without opening ports. Give each test a
 Budget 10 minutes for setup and schema, 15 for wallet operations, 10 for HTTP, 18 for tests and 7 for verification and documentation. Defer idempotency until the required behavior passes. Without it, retrying a committed request can move money twice.
 
 Document `npm ci` for setup, `npm start` for one-command startup, `npm test` and `npm run typecheck`. Verify a clean install, startup, tests and type checking. Review tracked files for secrets, employer code and generated database files before public submission.
-
-## What changed during the build
-
-- The API uses `amount` and `balance`. Both still represent integer paise.
-- `GET /accounts/:id` returns the account ID and balance.
-- Tests live in several files under `tests/`, with shared setup in `tests/helpers.ts`.
-- The concurrency test uses four worker threads, each with its own connection to the same SQLite file.
-- Transfers check that both accounts exist before the conditional debit. This is safe because `BEGIN IMMEDIATE` acquires the write transaction before the existence check. The debit itself still checks the available balance.
-- Deposits and transfers now support optional idempotency keys. The service stores the response in the same transaction as the movement so a retry can replay it.
