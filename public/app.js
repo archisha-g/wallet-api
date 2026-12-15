@@ -22,6 +22,16 @@ function money(value) {
   return new Intl.NumberFormat('en-IN').format(value);
 }
 
+class ApiError extends Error {
+  constructor(status, code, message) {
+    super(`${code}: ${message}`);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+class NetworkError extends Error {}
+
 function idempotencyKey(formName, inputs) {
   const signature = JSON.stringify(inputs);
   if (!pendingKeys[formName] || pendingKeys[formName].signature !== signature) {
@@ -47,19 +57,50 @@ clearKeyOnInput('transfer', $('#transfer-form'));
 
 async function api(path, options = {}) {
   if (location.protocol === 'file:') {
-    throw new Error('For live wallet actions, start the server with `npm start` and open http://localhost:3000.');
+    throw new ApiError(0, 'LOCAL_FILE', 'open this page from the running server to use the wallet.');
   }
-  const response = await fetch(path, {
-    ...options,
-    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw Object.assign(new Error(data?.error?.message || `Request failed (${response.status})`), {
-      status: response.status,
+
+  let response;
+  let text;
+  try {
+    response = await fetch(path, {
+      ...options,
+      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) },
     });
+    text = await response.text();
+  } catch {
+    throw new NetworkError('The request did not receive a response.');
   }
+
+  let data = null;
+  let invalidJson = false;
+  if (text.trim()) {
+    try { data = JSON.parse(text); }
+    catch { invalidJson = true; }
+  }
+  if (!response.ok) {
+    const code = data?.error?.code || (response.status === 503 ? 'DATABASE_BUSY' : `HTTP_${response.status}`);
+    const message = data?.error?.message || (invalidJson ? text.trim().slice(0, 240) : '') || response.statusText || 'request failed.';
+    throw new ApiError(response.status, code, message);
+  }
+  if (!text.trim()) throw new ApiError(response.status, 'EMPTY_RESPONSE', 'the server returned an empty response.');
+  if (invalidJson) throw new ApiError(response.status, 'INVALID_RESPONSE', 'the server returned a non-JSON response.');
   return data;
+}
+
+function showRequestError(error, retrySafe = false) {
+  if (error instanceof NetworkError) {
+    showMessage(retrySafe
+      ? "no response — submitting again is safe, it won't run twice."
+      : 'network error — no response came back. check the connection and try again.', 'error');
+    return;
+  }
+  showMessage(error.message || 'Unexpected error.', 'error');
+}
+
+function forget(id) {
+  const ids = readIds().filter(savedId => savedId !== id);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
 }
 
 function optionsFor(select, prompt) {
@@ -132,7 +173,7 @@ $('#create-account').addEventListener('click', async () => {
     $('#deposit-account').value = account.id;
     showMessage('Account created. Add a deposit or create another account to make a transfer.');
     $('#wallet').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (error) { showMessage(error.message, 'error'); }
+  } catch (error) { showRequestError(error); }
   finally { button.disabled = false; }
 });
 
@@ -153,12 +194,8 @@ $('#deposit-form').addEventListener('submit', async event => {
     accounts.set(result.id, result); drawAccounts(); form.reset();
     showMessage(`Deposit complete — ${money(amount)} paise added.`);
   } catch (error) {
-    if (error instanceof TypeError) {
-      showMessage("no response — submitting again is safe, it won't run twice.", 'error');
-    } else {
-      if (error.status >= 400 && error.status < 500) clearPendingKey('deposit');
-      showMessage(error.message, 'error');
-    }
+    if (error.status >= 400 && error.status < 500) clearPendingKey('deposit');
+    showRequestError(error, true);
   }
   finally { button.disabled = false; }
 });
@@ -167,10 +204,12 @@ $('#transfer-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
   const button = form.querySelector('button[type="submit"]');
+  let from = '';
+  let to = '';
   button.disabled = true;
   try {
-    const from = $('#from-account').value;
-    const to = $('#to-account').value;
+    from = $('#from-account').value;
+    to = $('#to-account').value;
     const amount = amountFrom(form);
     if (!from || !to) throw new Error('Choose a sender and a receiver.');
     if (from === to) throw new Error('Choose two different accounts.');
@@ -183,15 +222,14 @@ $('#transfer-form').addEventListener('submit', async event => {
     accounts.set(result.from.id, result.from); accounts.set(result.to.id, result.to); drawAccounts(); form.reset();
     showMessage(`Transfer complete — ${money(amount)} paise moved.`);
     const card = $('#result');
-    card.innerHTML = `<strong>Transfer settled ✓</strong><br>${money(amount)} paise moved from <code>${result.from.id}</code> to <code>${result.to.id}</code>. Both balances and the ledger updated together.`;
+    card.innerHTML = `<strong>Transfer settled ✓</strong><br>${money(amount)} paise moved from <code>${result.from.id}</code> to <code>${result.to.id}</code>.<br>Transfer ID: <code>${result.transferId}</code>. Both balances and the ledger updated together.`;
     card.hidden = false;
   } catch (error) {
-    if (error instanceof TypeError) {
-      showMessage("no response — submitting again is safe, it won't run twice.", 'error');
-    } else {
-      if (error.status >= 400 && error.status < 500) clearPendingKey('transfer');
-      showMessage(error.message, 'error');
+    if (error.status >= 400 && error.status < 500) clearPendingKey('transfer');
+    if (error instanceof ApiError && error.status === 422 && from && to) {
+      await Promise.all([refreshAccount(from), refreshAccount(to)]).catch(() => {});
     }
+    showRequestError(error, true);
   }
   finally { button.disabled = false; }
 });
@@ -202,11 +240,24 @@ $('#from-account').addEventListener('change', () => {
 });
 
 async function loadSavedAccounts() {
+  let missingAccounts = false;
+  let loadError = null;
   await Promise.all(readIds().map(async id => {
-    try { const account = await api(`/accounts/${encodeURIComponent(id)}`); accounts.set(account.id, account); }
-    catch { /* A removed or reset local database should not prevent creating new accounts. */ }
+    try {
+      const account = await api(`/accounts/${encodeURIComponent(id)}`);
+      accounts.set(account.id, account);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        forget(id);
+        missingAccounts = true;
+      } else {
+        loadError ||= error;
+      }
+    }
   }));
   drawAccounts();
+  if (missingAccounts) showMessage('some saved accounts no longer exist on this server', 'error');
+  else if (loadError) showRequestError(loadError);
 }
 
 drawAccounts();

@@ -9,6 +9,7 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "test": "tsx --test tests/*.test.ts tests/api/*.test.ts",
+    "smoke": "node scripts/smoke.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

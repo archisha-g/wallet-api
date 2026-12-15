@@ -14,5 +14,6 @@ export default async function handler(request: IncomingMessage, response: Server
   await app.ready();
   const originalUrl = request.url || '/';
   request.url = originalUrl.replace(/^\/api(?=\/|\?|$)/, '') || '/';
+  // Leave Vercel's lazy request.body helper untouched so Fastify can parse the raw request stream.
   app.server.emit('request', request, response);
 }
