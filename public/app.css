@@ -11,4 +11,5 @@
 .button:disabled{opacity:.65;cursor:wait;transform:none}
 .account-identity{display:flex;flex-direction:column;gap:5px;min-width:0}
 .account-name{font-size:14px;font-weight:700;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis}
+.form-error{margin:2px 0 11px;padding:10px 12px;border:1px solid #e7b8ad;border-radius:4px;background:#fff5f1;color:#a04436;font:11px/1.5 var(--display);overflow-wrap:anywhere}
 @media(max-width:600px){.create-account-form{align-items:stretch;flex-direction:column;width:100%}.create-account-form input{width:100%}.create-account-form .button{width:100%}.button-sample{width:100%}}

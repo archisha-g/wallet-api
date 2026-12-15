@@ -144,23 +144,29 @@ async function api(path, options = {}) {
   return data;
 }
 
-function showRequestError(error, retrySafe = false) {
+function showRequestError(error, retrySafe = false, output = null) {
+  let message;
   if (error instanceof NetworkError) {
-    showMessage(retrySafe
+    message = retrySafe
       ? "no response — submitting again is safe, it won't run twice."
-      : 'network error — no response came back. check the connection and try again.', 'error');
-    return;
-  }
-  if (error instanceof ApiError) {
+      : 'network error — no response came back. check the connection and try again.';
+  } else if (error instanceof ApiError) {
     const detail = error.status === 503
       ? 'the database is busy; wait a moment and try again.'
       : error.code === 'ACCOUNT_NOT_FOUND'
         ? 'this account is no longer on this server. Create it again or reload the sample accounts.'
         : error.message.split(': ').slice(1).join(': ') || 'request failed.';
-    showMessage(`${error.code}: ${detail}`, 'error');
-    return;
+    message = `${error.code}: ${detail}`;
+  } else {
+    message = error.message || 'Unexpected error. Please check your input and try again.';
   }
-  showMessage(error.message || 'Unexpected error. Please check your input and try again.', 'error');
+
+  if (output) {
+    output.textContent = message;
+    output.hidden = false;
+  } else {
+    showMessage(message, 'error');
+  }
 }
 
 function forget(id) {
@@ -316,6 +322,9 @@ $('#load-samples').addEventListener('click', async event => {
 $('#deposit-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
+  const errorOutput = $('#deposit-error');
+  errorOutput.hidden = true;
+  errorOutput.textContent = '';
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
@@ -332,6 +341,7 @@ $('#deposit-form').addEventListener('submit', async event => {
       if (refreshError instanceof ApiError && refreshError.status === 404) forget(result.id);
     }
     drawAccounts(); form.reset();
+    errorOutput.hidden = true;
     showMessage(`Deposit complete — ${money(amount)} paise added.`);
   } catch (error) {
     if (error.status >= 400 && error.status < 500) clearPendingKey('deposit');
@@ -339,7 +349,7 @@ $('#deposit-form').addEventListener('submit', async event => {
       forget($('#deposit-account').value);
       drawAccounts();
     }
-    showRequestError(error, true);
+    showRequestError(error, true, errorOutput);
   }
   finally { button.disabled = false; }
 });
@@ -347,6 +357,9 @@ $('#deposit-form').addEventListener('submit', async event => {
 $('#transfer-form').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.currentTarget;
+  const errorOutput = $('#transfer-error');
+  errorOutput.hidden = true;
+  errorOutput.textContent = '';
   const button = form.querySelector('button[type="submit"]');
   let from = '';
   let to = '';
@@ -380,6 +393,7 @@ $('#transfer-form').addEventListener('submit', async event => {
     card.append(document.createTextNode(`${money(amount)} paise moved from ${displayAccountName(result.from.id)} to ${displayAccountName(result.to.id)}.`));
     card.append(document.createElement('br'), document.createTextNode('Both balances and the ledger updated together.'));
     card.hidden = false;
+    errorOutput.hidden = true;
   } catch (error) {
     if (error.status >= 400 && error.status < 500) clearPendingKey('transfer');
     if (error instanceof ApiError && (error.status === 404 || error.status === 422) && from && to) {
@@ -391,7 +405,7 @@ $('#transfer-form').addEventListener('submit', async event => {
       }));
       drawAccounts();
     }
-    showRequestError(error, true);
+    showRequestError(error, true, errorOutput);
   }
   finally { button.disabled = false; }
 });

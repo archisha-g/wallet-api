@@ -57,6 +57,7 @@
               <h3>Give it a <em>boost.</em></h3>
               <label>TO ACCOUNT<select id="deposit-account" required><option value="">Select an account</option></select></label>
               <label>AMOUNT <span class="input-wrap"><input name="amount" type="number" min="1" step="1" placeholder="e.g. 1200" required /><span>PAISE</span></span></label>
+              <div id="deposit-error" class="form-error" role="alert" aria-live="assertive" hidden></div>
               <button class="button button-blue" type="submit">Add funds <span>↗</span></button>
             </form>
             <form id="transfer-form" class="action-card transfer-card" novalidate>
@@ -64,6 +65,7 @@
               <h3>Pass it <em>along.</em></h3>
               <div class="two-fields"><label>FROM<select id="from-account" required><option value="">Choose sender</option></select></label><label>TO<select id="to-account" required><option value="">Choose receiver</option></select></label></div>
               <label>AMOUNT <span class="input-wrap"><input name="amount" type="number" min="1" step="1" placeholder="e.g. 450" required /><span>PAISE</span></span></label>
+              <div id="transfer-error" class="form-error" role="alert" aria-live="assertive" hidden></div>
               <button class="button button-orange" type="submit">Make a transfer <span>↗</span></button>
             </form>
           </div>
